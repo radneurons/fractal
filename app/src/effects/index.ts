@@ -38,6 +38,11 @@ import './bricks.ts';
 import './scorch.ts';
 // 3D
 import './flight.ts';
+import './wormhole.ts';
+import './gravitywell.ts';
+import './neoncity.ts';
+import './bullettime.ts';
+import './freefall.ts';
 // SDK effects: every file in effects/user/ is discovered at build time and hot-reloads in `npm run dev`.
 const user = import.meta.glob('./user/*.ts', { eager: true });
 void user;

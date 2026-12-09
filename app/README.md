@@ -2,7 +2,7 @@
 
 Kinetic typography for music and speech, in the browser. Drop in a song and its lyrics (LRC, SRT, VTT or plain text —
 or let Whisper transcribe and align them), and the engine analyses the audio, directs the words and renders a lyric
-video with one of thirty-seven effects, or a whole Auto-Directed plan, exported frame-exactly to MP4/WebM/GIF with
+video with one of forty-two effects, or a whole Auto-Directed plan, exported frame-exactly to MP4/WebM/GIF with
 sidecars. Live mode runs the same effects from a microphone for concerts, karaoke and streams.
 
 Vite + TypeScript, no framework, no 3D library; all DSP is hand-written and deterministic. The full brief is
@@ -24,7 +24,7 @@ npx vite build       # runs the effect lint and the type check first via `npm ru
 | Lyrics | `src/lyrics/` | LRC (enhanced/word), SRT, VTT, plain; voices and backing vocals, syllables (hyphenation + DP timing on vocal onsets), translation by overlap or index, tap sync |
 | Auto-sync | `src/align/` | Whisper (transformers.js) transcription + Needleman–Wunsch alignment to the lyric text |
 | Director | `src/director/` | roles, stress, concepts and elements (700+ word lexicon); Auto-Director beam search with transitions and a storyboard |
-| Effects | `src/effects/` | 37 effects (below) + SDK effects in `src/effects/user/` |
+| Effects | `src/effects/` | 42 effects (below) + SDK effects in `src/effects/user/` |
 | Compositor | `src/compose/`, `src/render/` | one shared WebGL2 context; layers with blend modes and word masks, 12 materials, modulation matrix, automation lanes, post (bloom, grain, chroma, vignette, distortion, halation, LUTs, letterbox, motion blur) |
 | Safety | `src/render/flashguard.ts` | WCAG 2.3.1 general + red flash guard: pre-pass, attenuation, verification; runs on every export and online in live mode |
 | Projects | `src/project/` | IndexedDB projects, zip project files, Looks (presets), undo/redo history |
@@ -32,7 +32,7 @@ npx vite build       # runs the effect lint and the type check first via `npm ru
 | Live | `src/live/`, `src/analysis/online.ts`, `src/ui/live.ts` | mic / tab / rehearsal input → AudioWorklet → worker; online beats/tempo/downbeats; cue / word-cue / auto-follow; presenter view, audience window, `?live&output` |
 | SDK | `src/effects/sdk.ts`, `npm run new-effect` | `defineEffect(spec)` with a helper kit; build lint; hot reload |
 
-The thirty-seven effects: BROADSIDE, ELEMENTS, MISSION POSTER, SWARM, LIQUID CHROME, DROSTE, PRESS, POP-UP, NEON, SIGNAL,
+The forty-two effects: BROADSIDE, ELEMENTS, MISSION POSTER, SWARM, LIQUID CHROME, DROSTE, PRESS, POP-UP, NEON, SIGNAL,
 RANSOM, MANDALA, FIREWORKS, SUMI, MONOLITH, KARAOKE — the spec's sixteen — and five added after it:
 
 - BREAKOUT: a campaign-style title sequence in pure type; giant words punch out of a letterbox window over its fixed
@@ -70,11 +70,16 @@ And a second wave of fifteen (GPU shaders built on `effects/lineshader.ts`, or C
 | BRICKS | words built from toy bricks that drop in with a bounce as they are sung; old lines topple away |
 | SCORCH | words burn into wood or parchment: an ember front, smouldering letters cooling to charcoal, smoke and sparks |
 
-And the first 3D effect, built on `effects/kit3d.ts` (a look-at camera with roll, perspective projection, a sampled path):
+And six 3D effects, built on `effects/kit3d.ts` (look-at and explicit-basis cameras with roll, perspective projection with near-plane clipping, sampled paths, speed tables, build-up and drop timing):
 
 | Effect | What it is |
 | --- | --- |
 | FLIGHT | a camera flight through 3D space: a comet leads along a swooping route whose speed surges with loudness; each lyric line hangs on a gate the camera flies through as the next line begins; shots snap between chase, side, low, high and a swooping dive into choruses, banking into curves and pushing on the beat; the end pulls back over the last gates and their lyrics | Live-capable: NEON, SIGNAL, SWARM, MANDALA, FIREWORKS, KARAOKE.
+| WORMHOLE | a first-person ride down a twisting tunnel whose walls carry the lyrics (per-pixel ray–cylinder mapping of a wall atlas redrawn each frame); burst through each line, narrow on build-ups, warp and whip-roll on drops |
+| GRAVITY WELL | words orbit a black hole; the current line faces you, sung lines swing round the back and are bent by point-lens gravitational lensing; a Doppler-bright accretion disk arches over the hole; drops fling everything outward |
+| NEON CITY | a flight through a rainy procedural night city: weave down the avenue, rise above the rooftops in the bridge, climb before a drop and dive back to the street; each lyric is a hologram you fly through |
+| BULLET TIME | solid extruded 3D letters frozen mid-explosion assemble in slow motion while the camera sweeps round them; each new line blasts the last apart and the camera whips 180° |
+| FREEFALL | a dive straight down past lyric banners, islands and clouds; each chorus punches through a cloud deck into a new sky (dawn, storm, night, aurora); the camera spins and tumbles with the energy |
 
 ## Scripts
 
