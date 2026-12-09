@@ -36,6 +36,8 @@ import './splitflap.ts';
 import './cardstunt.ts';
 import './bricks.ts';
 import './scorch.ts';
+// 3D
+import './flight.ts';
 // SDK effects: every file in effects/user/ is discovered at build time and hot-reloads in `npm run dev`.
 const user = import.meta.glob('./user/*.ts', { eager: true });
 void user;

@@ -2,7 +2,7 @@
 
 Kinetic typography for music and speech, in the browser. Drop in a song and its lyrics (LRC, SRT, VTT or plain text —
 or let Whisper transcribe and align them), and the engine analyses the audio, directs the words and renders a lyric
-video with one of thirty-six effects, or a whole Auto-Directed plan, exported frame-exactly to MP4/WebM/GIF with
+video with one of thirty-seven effects, or a whole Auto-Directed plan, exported frame-exactly to MP4/WebM/GIF with
 sidecars. Live mode runs the same effects from a microphone for concerts, karaoke and streams.
 
 Vite + TypeScript, no framework, no 3D library; all DSP is hand-written and deterministic. The full brief is
@@ -24,7 +24,7 @@ npx vite build       # runs the effect lint and the type check first via `npm ru
 | Lyrics | `src/lyrics/` | LRC (enhanced/word), SRT, VTT, plain; voices and backing vocals, syllables (hyphenation + DP timing on vocal onsets), translation by overlap or index, tap sync |
 | Auto-sync | `src/align/` | Whisper (transformers.js) transcription + Needleman–Wunsch alignment to the lyric text |
 | Director | `src/director/` | roles, stress, concepts and elements (700+ word lexicon); Auto-Director beam search with transitions and a storyboard |
-| Effects | `src/effects/` | 36 effects (below) + SDK effects in `src/effects/user/` |
+| Effects | `src/effects/` | 37 effects (below) + SDK effects in `src/effects/user/` |
 | Compositor | `src/compose/`, `src/render/` | one shared WebGL2 context; layers with blend modes and word masks, 12 materials, modulation matrix, automation lanes, post (bloom, grain, chroma, vignette, distortion, halation, LUTs, letterbox, motion blur) |
 | Safety | `src/render/flashguard.ts` | WCAG 2.3.1 general + red flash guard: pre-pass, attenuation, verification; runs on every export and online in live mode |
 | Projects | `src/project/` | IndexedDB projects, zip project files, Looks (presets), undo/redo history |
@@ -32,7 +32,7 @@ npx vite build       # runs the effect lint and the type check first via `npm ru
 | Live | `src/live/`, `src/analysis/online.ts`, `src/ui/live.ts` | mic / tab / rehearsal input → AudioWorklet → worker; online beats/tempo/downbeats; cue / word-cue / auto-follow; presenter view, audience window, `?live&output` |
 | SDK | `src/effects/sdk.ts`, `npm run new-effect` | `defineEffect(spec)` with a helper kit; build lint; hot reload |
 
-The thirty-six effects: BROADSIDE, ELEMENTS, MISSION POSTER, SWARM, LIQUID CHROME, DROSTE, PRESS, POP-UP, NEON, SIGNAL,
+The thirty-seven effects: BROADSIDE, ELEMENTS, MISSION POSTER, SWARM, LIQUID CHROME, DROSTE, PRESS, POP-UP, NEON, SIGNAL,
 RANSOM, MANDALA, FIREWORKS, SUMI, MONOLITH, KARAOKE — the spec's sixteen — and five added after it:
 
 - BREAKOUT: a campaign-style title sequence in pure type; giant words punch out of a letterbox window over its fixed
@@ -68,7 +68,13 @@ And a second wave of fifteen (GPU shaders built on `effects/lineshader.ts`, or C
 | SPLIT-FLAP | a departure board whose letters riffle through the alphabet and settle on the beat of each word |
 | CARD STUNT | a stadium crowd's coloured cards spell each word in giant pixels, flipping across the stands as a wave |
 | BRICKS | words built from toy bricks that drop in with a bounce as they are sung; old lines topple away |
-| SCORCH | words burn into wood or parchment: an ember front, smouldering letters cooling to charcoal, smoke and sparks | Live-capable: NEON, SIGNAL, SWARM, MANDALA, FIREWORKS, KARAOKE.
+| SCORCH | words burn into wood or parchment: an ember front, smouldering letters cooling to charcoal, smoke and sparks |
+
+And the first 3D effect, built on `effects/kit3d.ts` (a look-at camera with roll, perspective projection, a sampled path):
+
+| Effect | What it is |
+| --- | --- |
+| FLIGHT | a camera flight through 3D space: a comet leads along a swooping route whose speed surges with loudness; each lyric line hangs on a gate the camera flies through as the next line begins; shots snap between chase, side, low, high and a swooping dive into choruses, banking into curves and pushing on the beat; the end pulls back over the last gates and their lyrics | Live-capable: NEON, SIGNAL, SWARM, MANDALA, FIREWORKS, KARAOKE.
 
 ## Scripts
 
