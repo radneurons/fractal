@@ -1,6 +1,8 @@
 // STAINED GLASS — a cathedral window. The frame is leaded glass (Voronoi panes in jewel tones with uneven glass
 // texture); the words are cut as bright panes of their own, outlined in lead. Sunbeams sweep across the window on
 // downbeats and throw god rays; at each new section the window cracks and its panes shift before settling back.
+// Texture reads use an explicit level: with jumping or branch-dependent coordinates the automatic level is
+// undefined and would make frames depend on scheduling.
 // Reduce motion: the sun holds still and the window does not crack.
 import type { Target } from '../render/glhost.ts';
 import { type EffectMeta, select, range, aff } from './types.ts';
@@ -32,7 +34,7 @@ void main(){
   vec2 shift = (hash22(id + 3.0) - 0.5) * uCrack * uCell * 0.6;
   vec2 q = (p - shift) / uRes;
   float lead = 1.0 - smoothstep(0.035, 0.075, d2 - d1);
-  float a = texture(uTex, q).a;
+  float a = textureLod(uTex, q, 0.0).a;
   float edge = 1.0 - smoothstep(0.08, 0.32, abs(a - 0.5));          // lead around the letters
   float glassTex = 0.75 + 0.35 * fbm(p * 0.012 + id * 7.0) + 0.1 * (hash21(floor(p * 0.5)) - 0.5);
   vec3 glass = pal(hash21(id)) * glassTex;

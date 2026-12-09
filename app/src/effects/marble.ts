@@ -2,6 +2,8 @@
 // through and pulls the colours into feathers and swirls; the previous line dissolves into the marble while the
 // current line floats sharp above it. The shader inverts every drop and comb stroke, newest first, for each pixel, so
 // any frame is computed from t alone. Each section starts a fresh tray.
+// Texture reads use an explicit level: with jumping or branch-dependent coordinates the automatic level is
+// undefined and would make frames depend on scheduling.
 // Reduce motion: combs are slower and gentler.
 import type { Target } from '../render/glhost.ts';
 import { type EffectMeta, select, range, aff } from './types.ts';
@@ -45,7 +47,7 @@ void main(){
   }
   // the previous line, written in the water, is carried by the same strokes (green channel of the text layer)
   vec2 q = p / uRes;
-  if (!hit && q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) { float prev = texture(uTex, q).g; col = mix(col, vec3(0.08, 0.07, 0.1), prev * 0.85); }
+  if (!hit && q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) { float prev = textureLod(uTex, q, 0.0).g; col = mix(col, vec3(0.08, 0.07, 0.1), prev * 0.85); }
   // the current line floats sharp on top with a soft paper halo
   vec4 tx = texture(uTex, vUv);
   float cur = tx.r, halo = textureLod(uTex, vUv, 3.0).r;

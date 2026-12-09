@@ -1,6 +1,8 @@
 // GLITCH — corrupted digital video. Words arrive in a burst of datamosh (macroblock smears, torn scanlines,
 // pixel-sort streaks, colour-channel splits and posterised colour) that resolves into clean, readable type; onsets
 // and beats keep a low hum of corruption going between landings. The glitch pattern changes on twos.
+// Texture reads use an explicit level: with jumping or branch-dependent coordinates the automatic level is
+// undefined and would make frames depend on scheduling.
 // Reduce motion: the corruption is limited to a gentle channel split.
 import type { Target } from '../render/glhost.ts';
 import { type EffectMeta, select, range, aff } from './types.ts';
@@ -26,14 +28,14 @@ void main(){
   if (hash11(line * 0.13 + uSeed * 7.0) < g * 0.1) uv.x += (hash11(line + uSeed) - 0.5) * 0.12 * g;
   // channel split
   float sp = (0.002 + g * 0.02);
-  float r = texture(uTex, uv + vec2(sp, 0.0)).a;
-  float gg = texture(uTex, uv).a;
-  float b = texture(uTex, uv - vec2(sp, sp * 0.3)).a;
+  float r = textureLod(uTex, uv + vec2(sp, 0.0), 0.0).a;
+  float gg = textureLod(uTex, uv, 0.0).a;
+  float b = textureLod(uTex, uv - vec2(sp, sp * 0.3), 0.0).a;
   // pixel-sort streaks: bright pixels smear along a run on selected rows
   float row = floor(uv.y * uRes.y / 2.0);
   if (hash11(row * 0.37 + uSeed) < g * 0.3) {
     float m = 0.0;
-    for (int i = 1; i < 26; i++) m = max(m, texture(uTex, uv - vec2(float(i) * 3.0 / uRes.x, 0.0)).a * (1.0 - float(i) / 26.0));
+    for (int i = 1; i < 26; i++) m = max(m, textureLod(uTex, uv - vec2(float(i) * 3.0 / uRes.x, 0.0), 0.0).a * (1.0 - float(i) / 26.0));
     r = max(r, m * 0.9); b = max(b, m);
   }
   vec3 col = uA * r + uB * b;
