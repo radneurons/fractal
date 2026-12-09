@@ -111,3 +111,63 @@ export function impact(t: number, e: number | undefined, k: number, amp: number,
 }
 
 export const clamp = clamp01;
+
+// ---------- shared by the second wave of effects ----------
+
+/** smooth deterministic value noise in 2D (0..1) */
+export function noise2(x: number, y: number): number {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const h = (a: number, b: number) => { let n = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  return (h(xi, yi) * (1 - u) + h(xi + 1, yi) * u) * (1 - v) + (h(xi, yi + 1) * (1 - u) + h(xi + 1, yi + 1) * u) * v;
+}
+export function fbm2(x: number, y: number, oct = 4): number {
+  let a = 0.5, s = 0, f = 1;
+  for (let i = 0; i < oct; i++) { s += a * noise2(x * f + i * 17.3, y * f - i * 9.1); f *= 2.03; a *= 0.5; }
+  return s;
+}
+
+/** a lyric line laid out once for a box */
+export interface RowLine { toks: Tok[]; f: Fit; start: number; end: number; seed: number; label: string; li: number; repeatOf?: number }
+export function buildLines(ly: Lyrics, s: GlobalSettings, sections: { label: string }[], lineSection: (li: number) => number, key: string, bw: number, bh: number, maxRows: number, seed: number, pitch = 1.16): RowLine[] {
+  return ly.lines.map((line, li) => {
+    const toks = tokens(ly, line, s, key);
+    const f = fit(toks, bw, bh, maxRows, pitch);
+    return { toks, f, start: line.start, end: line.end, seed: (seed * 7919 + li * 104729) >>> 0, label: sections[lineSection(li)]?.label ?? 'verse', li, repeatOf: line.repeatOf };
+  });
+}
+
+/** draw a line as centred rows, words punching in as they land; `style` can change colour / stroke per word */
+export function drawRows(g: Ctx2D, L: RowLine, t: number, antic: number, mask: boolean, cx: number, cy: number, o: { key?: string; reduce: boolean; pitch?: number; colour: (p: Tok, age: number) => string; stroke?: (p: Tok) => string | undefined; sw?: number; split?: (age: number, cap: number) => number; alpha?: (p: Tok, age: number) => number; splitA?: string; splitB?: string }): void {
+  const f = L.f, pitch = o.pitch ?? 1.16;
+  const y0 = cy - (f.rows * f.cap * pitch - f.cap * (pitch - 1)) / 2;
+  for (const p of L.toks) {
+    const a0 = t - (p.w.start - antic);
+    if (a0 < 0) continue;
+    const al = o.alpha ? o.alpha(p, a0) : 1;
+    if (al <= 0.003) continue;
+    const cap = f.cap * p.scale, wd = p.u * cap;
+    const x = cx - f.rowW[p.row] / 2 + p.x, base = y0 + p.row * f.cap * pitch + f.cap;
+    const k = punch(a0, o.reduce, p.hero ? 1.1 : 0.7);
+    g.save(); g.globalAlpha *= al; g.translate(x + wd / 2, base - cap / 2); g.scale(k, k); g.translate(-(x + wd / 2), -(base - cap / 2));
+    drawText(g, p.text, x, base, cap, o.colour(p, a0), mask, a0, { key: o.key, stroke: o.stroke?.(p), sw: (o.sw ?? 0.07) * cap, split: o.split?.(a0, cap) ?? 0, splitA: o.splitA, splitB: o.splitB });
+    g.restore();
+  }
+}
+
+/** rasterise text into a coarse on/off grid (for pixel, brick and card-stunt letters) */
+export function bitmap(text: string, rows: number, key = 'bebas'): { w: number; h: number; on: Uint8Array } {
+  const cap = rows * 4, pad = 2;
+  const wpx = Math.max(4, Math.ceil(unit(text, key) * cap) + pad * 2), hpx = Math.ceil(cap * 1.0) + pad * 2;
+  const { c, g } = helperCanvas(wpx, hpx);
+  g.fillStyle = '#fff'; g.font = font(key, sizeForCap(key, cap)); g.textBaseline = 'alphabetic'; g.fillText(text, pad, pad + cap);
+  const data = g.getImageData(0, 0, wpx, hpx).data;
+  const w = Math.max(1, Math.round(wpx / 4)), h = rows + 1, on = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let s = 0, n = 0;
+    for (let dy = 0; dy < 4; dy++) for (let dx = 0; dx < 4; dx++) { const px = x * 4 + dx, py = y * 4 + dy - 1; if (px < wpx && py >= 0 && py < hpx) { s += data[(py * wpx + px) * 4 + 3]; n++; } }
+    on[y * w + x] = n && s / n > 110 ? 1 : 0;
+  }
+  void c;
+  return { w, h, on };
+}

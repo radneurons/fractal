@@ -2,7 +2,7 @@
 
 Kinetic typography for music and speech, in the browser. Drop in a song and its lyrics (LRC, SRT, VTT or plain text —
 or let Whisper transcribe and align them), and the engine analyses the audio, directs the words and renders a lyric
-video with one of twenty-one effects, or a whole Auto-Directed plan, exported frame-exactly to MP4/WebM/GIF with
+video with one of thirty-six effects, or a whole Auto-Directed plan, exported frame-exactly to MP4/WebM/GIF with
 sidecars. Live mode runs the same effects from a microphone for concerts, karaoke and streams.
 
 Vite + TypeScript, no framework, no 3D library; all DSP is hand-written and deterministic. The full brief is
@@ -24,7 +24,7 @@ npx vite build       # runs the effect lint and the type check first via `npm ru
 | Lyrics | `src/lyrics/` | LRC (enhanced/word), SRT, VTT, plain; voices and backing vocals, syllables (hyphenation + DP timing on vocal onsets), translation by overlap or index, tap sync |
 | Auto-sync | `src/align/` | Whisper (transformers.js) transcription + Needleman–Wunsch alignment to the lyric text |
 | Director | `src/director/` | roles, stress, concepts and elements (700+ word lexicon); Auto-Director beam search with transitions and a storyboard |
-| Effects | `src/effects/` | 21 effects (below) + SDK effects in `src/effects/user/` |
+| Effects | `src/effects/` | 36 effects (below) + SDK effects in `src/effects/user/` |
 | Compositor | `src/compose/`, `src/render/` | one shared WebGL2 context; layers with blend modes and word masks, 12 materials, modulation matrix, automation lanes, post (bloom, grain, chroma, vignette, distortion, halation, LUTs, letterbox, motion blur) |
 | Safety | `src/render/flashguard.ts` | WCAG 2.3.1 general + red flash guard: pre-pass, attenuation, verification; runs on every export and online in live mode |
 | Projects | `src/project/` | IndexedDB projects, zip project files, Looks (presets), undo/redo history |
@@ -32,7 +32,7 @@ npx vite build       # runs the effect lint and the type check first via `npm ru
 | Live | `src/live/`, `src/analysis/online.ts`, `src/ui/live.ts` | mic / tab / rehearsal input → AudioWorklet → worker; online beats/tempo/downbeats; cue / word-cue / auto-follow; presenter view, audience window, `?live&output` |
 | SDK | `src/effects/sdk.ts`, `npm run new-effect` | `defineEffect(spec)` with a helper kit; build lint; hot reload |
 
-The twenty-one effects: BROADSIDE, ELEMENTS, MISSION POSTER, SWARM, LIQUID CHROME, DROSTE, PRESS, POP-UP, NEON, SIGNAL,
+The thirty-six effects: BROADSIDE, ELEMENTS, MISSION POSTER, SWARM, LIQUID CHROME, DROSTE, PRESS, POP-UP, NEON, SIGNAL,
 RANSOM, MANDALA, FIREWORKS, SUMI, MONOLITH, KARAOKE — the spec's sixteen — and five added after it:
 
 - BREAKOUT: a campaign-style title sequence in pure type; giant words punch out of a letterbox window over its fixed
@@ -48,7 +48,27 @@ RANSOM, MANDALA, FIREWORKS, SUMI, MONOLITH, KARAOKE — the spec's sixteen — a
   onto a river of paper.
 - ZINE PUNK: a hand-made pop-punk zine on twos; stamped torn-paper words, lotus tile floods, jade discs, brush X's,
   tape, stars, a rotating floral plane, comic hits on the kick drum (BAM!, 叩, 炸…) and a magazine-cover ending.
-  Its Chinese sound words use a 6 KB subset of ZCOOL KuaiLe (OFL, `public/fonts/OFL-zcoolkuaile.txt`). Live-capable: NEON, SIGNAL, SWARM, MANDALA, FIREWORKS, KARAOKE.
+  Its Chinese sound words use a 6 KB subset of ZCOOL KuaiLe (OFL, `public/fonts/OFL-zcoolkuaile.txt`).
+
+And a second wave of fifteen (GPU shaders built on `effects/lineshader.ts`, or Canvas 2D):
+
+| Effect | What it is |
+| --- | --- |
+| ECLIPSE | line-art eclipse landscapes: rings ripple from a black sun, contour dunes roll in, a mountain or a city rises with the song, the lyric is carved into the terrain |
+| MARBLE | Turkish paper marbling: words drop rings of ink, combs drag them into feathers on the downbeat (the shader inverts every drop and stroke per pixel) |
+| HOLOFOIL | iridescent foil-stamped type with an embossed thin-film rainbow, a light sweep on the beat and glints on landings |
+| RISO | fluorescent risograph: overprinting spot inks, halftone shapes, speckled ink, two-pass type whose registration jumps on the beat |
+| THERMAL | infrared camera: each word is white-hot as it is sung and cools down the false-colour scale while its heat bleeds out |
+| PRISM | white light through a turning prism fans into a spectrum; the letters split into seven wavelengths on the beat |
+| STAINED GLASS | a cathedral window of leaded jewel-toned panes with the words cut as bright glass; sunbeams sweep, the window cracks on section changes |
+| AURORA | northern lights over a frozen lake; curtains ripple with the music, words glow in the sky and reflect in the ice |
+| GLITCH | datamosh: words arrive in macroblock smears, torn scanlines and pixel-sort streaks, then snap clean |
+| LASER | concert lasers sweeping through haze; words traced in glowing laser line by a scanning dot |
+| OUTRUN | synthwave: striped sun, wireframe mountains, a neon grid rushing at the tempo, chrome italics and neon script |
+| SPLIT-FLAP | a departure board whose letters riffle through the alphabet and settle on the beat of each word |
+| CARD STUNT | a stadium crowd's coloured cards spell each word in giant pixels, flipping across the stands as a wave |
+| BRICKS | words built from toy bricks that drop in with a bounce as they are sung; old lines topple away |
+| SCORCH | words burn into wood or parchment: an ember front, smouldering letters cooling to charcoal, smoke and sparks | Live-capable: NEON, SIGNAL, SWARM, MANDALA, FIREWORKS, KARAOKE.
 
 ## Scripts
 
@@ -84,7 +104,7 @@ Measured on this machine (headless Chromium + SwiftShader for browser tests). �
 | §5 | lyrics formats, voices, syllables, translation | ✅ | test-lyrics, test-syllables |
 | §5 | Whisper auto-sync + alignment | ✅ | test-align (robustness cases from §17, deaf-span retry). Hardened on the three example songs: anchor-chain consistency (no crushed lines from stray one-word matches), re-transcription of stretches Whisper went deaf to, held notes kept. Word match after retries: 91 % / 74 % / 72 % |
 | §6 | Director roles/elements/concepts | ✅ | test-lyrics |
-| §8 | 16 effects with masks, transparency, reduce motion | ✅ | e2e, e2e-golden, e2e-hybrid; plus BREAKOUT, EDITORIAL, COLD SNAP, FOUNDRY and ZINE PUNK (beyond the spec), checked the same way |
+| §8 | 16 effects with masks, transparency, reduce motion | ✅ | e2e, e2e-golden, e2e-hybrid; plus twenty more beyond the spec (BREAKOUT … SCORCH), checked the same way |
 | §8.12 | MONOLITH depth of field | ✅ | depth in the march target's alpha + mip blur by thin-lens CoC, focus on the sung word (`dof` param) |
 | §9 | layers, word masks, materials, modulation, automation, media, artwork palette | ✅ | test-modulation, e2e-hybrid |
 | §9.6 | Auto-Director | ✅ | test-director: no repeats in a row, ≤ variety effects (default 5, slider 2–16 in the storyboard, `--variety` in export-clip), choruses share an effect; back-to-back repeats alternate; sections > 45 s are split |

@@ -20,6 +20,22 @@ import './editorial.ts';
 import './coldsnap.ts';
 import './foundry.ts';
 import './zinepunk.ts';
+// the second wave: fifteen more
+import './eclipse.ts';
+import './marble.ts';
+import './holofoil.ts';
+import './riso.ts';
+import './thermal.ts';
+import './prism.ts';
+import './stainedglass.ts';
+import './aurora.ts';
+import './glitch.ts';
+import './laser.ts';
+import './outrun.ts';
+import './splitflap.ts';
+import './cardstunt.ts';
+import './bricks.ts';
+import './scorch.ts';
 // SDK effects: every file in effects/user/ is discovered at build time and hot-reloads in `npm run dev`.
 const user = import.meta.glob('./user/*.ts', { eager: true });
 void user;

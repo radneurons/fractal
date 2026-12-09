@@ -16,7 +16,11 @@ for (const f of files) {
   if (src.includes('defineEffect(') || src.includes('defineEffect<')) {
     if (!/\brenderMask\s*[(:]/.test(src)) bad.push(`${name}: defineEffect without renderMask`);
   } else if (/registerEffect\(/.test(src)) {
-    if (!/protected (draw|drawGL|paint)\(t: number, [^)]*mask: boolean\)/.test(src)) bad.push(`${name}: draw()/drawGL()/paint() must take and honour the mask flag`);
+    const own = /protected (draw|drawGL|paint)\(t: number, [^)]*mask: boolean\)/.test(src);
+    // subclasses of a shared base inherit its mask-honouring paint(); the base itself is checked here too
+    const base = (src.match(/extends (\w+)/) ?? [])[1];
+    const inherited = base === 'LineShader' && /protected paint\(t: number, [^)]*mask: boolean\)/.test(readFileSync(join(root, 'lineshader.ts'), 'utf8'));
+    if (!own && !inherited) bad.push(`${name}: draw()/drawGL()/paint() must take and honour the mask flag`);
   } else continue;
   if (/Math\.random\s*\(/.test(src)) bad.push(`${name}: Math.random() — use the seeded kit.seed(n) / hash01 (render must be a pure function of t)`);
   if (/\b(Date\.now|performance\.now)\s*\(/.test(src)) bad.push(`${name}: wall-clock time in an effect — use t`);
