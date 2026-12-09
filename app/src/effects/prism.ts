@@ -9,21 +9,24 @@ import { FS_HEAD, GLSL_NOISE } from '../render/gl.ts';
 import { LineShader } from './lineshader.ts';
 
 const FS = FS_HEAD + GLSL_NOISE + `
-uniform sampler2D uTex; uniform vec2 uRes; uniform float uT, uRot, uDisp, uBeam;
+uniform sampler2D uTex; uniform vec2 uRes; uniform float uT, uRot, uDisp, uBeam, uPortrait;
 vec3 hsv(float h){ return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }
 vec3 spectral(float k){ return hsv(0.78 * (1.0 - k)); } // k 0..1 = violet..red
 float segD(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
 void main(){
-  vec2 uv = vUv, p = uv * uRes;
-  float S = uRes.y;
+  vec2 uv = vUv, p0 = uv * uRes;
+  // portrait: work in a frame turned a quarter so the beam comes down from the top
+  vec2 R = uPortrait > 0.5 ? uRes.yx : uRes;
+  vec2 p = uPortrait > 0.5 ? vec2(uRes.y - p0.y, p0.x) : p0;
+  float S = min(R.x, R.y);
   // the prism: an equilateral triangle, slightly turning
-  vec2 c = vec2(uRes.x * 0.2, uRes.y * 0.5);
+  vec2 c = vec2(R.x * 0.2, R.y * 0.5);
   float r = S * 0.13;
   vec2 v0 = c + r * vec2(cos(uRot + 1.5708), sin(uRot + 1.5708));
   vec2 v1 = c + r * vec2(cos(uRot + 3.6652), sin(uRot + 3.6652));
   vec2 v2 = c + r * vec2(cos(uRot + 5.7596), sin(uRot + 5.7596));
   float dEdge = min(segD(p, v0, v1), min(segD(p, v1, v2), segD(p, v2, v0)));
-  vec3 col = vec3(0.01, 0.012, 0.02) + 0.02 * fbm3(p * 0.004 + uT * 0.02);
+  vec3 col = vec3(0.01, 0.012, 0.02) + 0.02 * fbm3(p0 * 0.004 + uT * 0.02);
   // the incoming white beam
   vec2 inA = vec2(-10.0, c.y + S * 0.06), inB = c;
   col += vec3(1.0) * (exp(-segD(p, inA, inB) / (S * 0.004)) * 0.9 + exp(-segD(p, inA, inB) / (S * 0.02)) * 0.12) * uBeam;
@@ -37,7 +40,8 @@ void main(){
   // the glass: bright edges, faint body, a hot spot where the beam enters
   col += vec3(0.75, 0.85, 1.0) * (exp(-dEdge / (S * 0.0025)) * 0.9 + exp(-dEdge / (S * 0.015)) * 0.15);
   // dispersed type: seven wavelengths offset along the light direction
-  vec2 ld = normalize(p - c + 1e-3) / uRes;
+  vec2 ldG = normalize(p - c + 1e-3);
+  vec2 ld = (uPortrait > 0.5 ? vec2(ldG.y, -ldG.x) : ldG) / uRes;
   vec3 tcol = vec3(0.0); float wsum = 0.0;
   for (int i = 0; i < 7; i++) {
     float k = float(i) / 6.0;
@@ -69,14 +73,15 @@ export class Prism extends LineShader {
 
   protected paint(t: number, g: Parameters<LineShader['paint']>[1], mask: boolean): void {
     // the words sit to the right of the prism, where the spectrum falls
-    g.save(); g.translate(this.W * 0.17, 0); super.paint(t, g, mask); g.restore();
+    const portrait = this.H > this.W;
+    g.save(); if (portrait) g.translate(0, this.H * 0.14); else g.translate(this.W * 0.17, 0); super.paint(t, g, mask); g.restore();
   }
 
   protected shade(t: number, target: Target, text: WebGLTexture): void {
     const reduce = this.s.reduceMotion;
     const kick = reduce ? 0 : Math.exp(-this.sinceBeat(t, this.a.downbeats) / 0.2);
     this.scope.pass(this.scope.program(FS), target, {
-      uTex: text, uRes: [this.W, this.H], uT: t,
+      uTex: text, uRes: [this.W, this.H], uT: t, uPortrait: this.H > this.W ? 1 : 0,
       uRot: reduce ? 0 : Math.sin(t * 0.35) * 0.18 + kick * 0.08,
       uDisp: this.num('dispersion') * (0.009 + (reduce ? 0 : 0.012 * Math.exp(-this.sinceLanding(t) / 0.18) + 0.006 * this.beatPulse(t, 8) * this.react)),
       uBeam: this.num('beam') * (0.75 + 0.35 * this.sample(this.a.loud, t)),
