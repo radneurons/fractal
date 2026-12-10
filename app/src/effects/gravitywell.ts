@@ -1,10 +1,10 @@
-// GRAVITY WELL — words in orbit around a black hole. The scene is drawn in two layers — things in front of the hole
-// and things behind it — and the shader bends everything behind with a point-lens (the Einstein ring: far words,
-// stars and the back of the accretion disk arch over the hole), draws the hot, Doppler-brightened disk analytically,
-// and lays the front layer on top. The current line sits on an arc in front of the hole, facing the camera; sung
-// lines are released into slower orbits that carry them round the back, where they are lensed. The camera circles,
-// spiralling closer and faster in choruses; a drop is a flash that flings every word outward before they gather again.
-// Reduce motion: slow orbits, no flash or fling.
+// GRAVITY WELL — lyrics around a black hole. The scene is drawn in two layers — things in front of the hole and
+// things behind it — and the shader bends everything behind with a point-lens (the Einstein ring: far words, stars
+// and the back of the accretion disk arch over the hole), draws the hot, Doppler-brightened disk analytically, and
+// lays the front layer on top. The current line sits on a shallow bow in front of the hole, facing the camera; sung
+// lines keep their shape and tip up and over the hole to the far side, where the lens bends them round it. The
+// camera circles, closer and faster in choruses; a drop is a flash that flings the sung words outward.
+// Reduce motion: a slow circle; sung lines fade where they are; no flash or fling.
 import { GLEffect, type EffectContext, type EffectMeta, select, range, aff } from './types.ts';
 import type { Target } from '../render/glhost.ts';
 import { FS_HEAD, GLSL_NOISE, hexToRgb } from '../render/gl.ts';
@@ -53,9 +53,11 @@ void main(){
   // the back layer, lensed
   vec2 bu = (uC + beta) / uRes;
   if (bu.x > 0.0 && bu.x < 1.0 && bu.y > 0.0 && bu.y < 1.0) { vec4 b = textureLod(uBack, bu, 0.0); col = col * (1.0 - b.a) + b.rgb; }
-  // the far half of the disk is lensed up and over the hole
-  vec4 dk = disk(beta);
-  if (beta.y > 0.0) col = col * (1.0 - dk.a) + dk.rgb;
+  // the far half of the disk is lensed up and over the hole. The bend fades in with height above the hole (the disk
+  // crosses the lens plane at its rim), so the far half meets the unlensed near half without a seam.
+  vec2 bd = th - th * (uE * uE / r2) * smoothstep(0.0, uE * 1.1, th.y);
+  vec4 dk = disk(bd);
+  if (bd.y > 0.0) col = col * (1.0 - dk.a) + dk.rgb;
   // the photon ring and the event horizon
   float r = sqrt(r2);
   col += uD0 * exp(-abs(r - uE) / 2.0) * 0.6;
@@ -70,12 +72,16 @@ void main(){
   o = vec4(col, 1.0);
 }`;
 
-interface Orb { tok: Tok; li: number; k: number; n: number; land: number; release: number; r: number; incl: number; spd: number; ax: number; ay: number }
+interface Orb { tok: Tok; li: number; k: number; n: number; land: number; release: number; ax: number; ay: number }
+
+const R = 8.5;     // the current line sits this far in front of the hole
+const BOW = 18;    // radius of the line's gentle bow (a flat row would read as 2D; a tight arc tilts the ends up)
+const LET_GO = 6;  // seconds a sung line stays in view after it is let go
 
 export class GravityWell extends GLEffect {
   static meta: EffectMeta = {
     id: 'gravitywell', name: 'Gravity Well', kind: 'gl',
-    description: 'Words orbit a black hole: the current line faces you in front, sung lines swing round the back and are bent by gravitational lensing; a drop flings everything outward.',
+    description: 'Lyrics around a black hole: the current line faces you in front, sung lines tip over the top and are bent round it by gravitational lensing; a drop flings everything outward.',
     affinity: aff(0.55, 0.85, 0.55, 0.45, 0.8, 0.8, 0.45, 0.45),
     supportsTransparent: false, ownsTitle: false,
     params: [
@@ -101,8 +107,8 @@ export class GravityWell extends GLEffect {
     ly.lines.forEach((line, li) => {
       const toks = tokens(ly, line, this.s, 'montserrat');
       const next = ly.lines[li + 1];
-      // lay the line out along the arc by real word widths (world units), wrapping into rows
-      const CAP = 0.62, GAP = 0.32, MAXW = 8.5;
+      // lay the line out by real word widths (world units), wrapping into rows
+      const CAP = 0.62, GAP = 0.5, MAXW = this.H > this.W ? 6.2 : 8.5;
       const rows: { k: number; x: number; w: number }[][] = [[]];
       let x = 0;
       toks.forEach((tok, k) => { const w = tok.u * CAP; if (x > 0 && x + w > MAXW) { rows.push([]); x = 0; } rows[rows.length - 1].push({ k, x, w }); x += w + GAP; });
@@ -110,7 +116,6 @@ export class GravityWell extends GLEffect {
       rows.forEach((row, ri) => { const rw = row.length ? row[row.length - 1].x + row[row.length - 1].w : 0; for (const c of row) { ax[c.k] = c.x + c.w / 2 - rw / 2; ay[c.k] = (rows.length - 1) * 0.55 - ri * 1.1 + 0.4; } });
       toks.forEach((tok, k) => this.orbs.push({ ax: ax[k], ay: ay[k],
         tok, li, k, n: toks.length, land: tok.w.start - antic, release: Math.min(next ? next.start - antic : line.end + 1, line.end + 1.2),
-        r: 10 + 6 * this.h(li, k, 1), incl: (this.h(li, k, 2) - 0.5) * 0.9, spd: 0.25 + 0.25 * this.h(li, k, 3),
       }));
     });
   }
@@ -129,32 +134,41 @@ export class GravityWell extends GLEffect {
     return lookAt(pos, [0, 0, 0], Math.min(W, H) * 1.1, W, H, 0.04 * Math.sin(t * 0.21));
   }
 
-  /** where a word is at t: arriving from the camera into its slot on the arc, then released into a slower orbit */
+  /** a word's slot in the current line: on a shallow bow in front of the hole, facing the camera */
+  private slot(o: Orb, t: number): V3 {
+    const f = this.az(t), ph = o.ax / BOW, side = BOW * Math.sin(ph), back = BOW * (1 - Math.cos(ph));
+    // seen from the camera, +x runs along (sin f, 0, -cos f); "back" runs toward the hole
+    return [Math.cos(f) * (R - back) + Math.sin(f) * side, o.ay, Math.sin(f) * (R - back) - Math.cos(f) * side];
+  }
+
+  /** where a word is at t: arriving from the camera into its slot, then let go with the rest of its line */
   private place(o: Orb, t: number, cam: Cam): V3 | null {
     if (t < o.land - 0.05) return null;
-    const az = this.az(t), front = az;               // the side the camera is on
-    const R = 8.5, th = front - o.ax / R, y = o.ay;  // seen from the camera, increasing angle runs leftward
-    const slot: V3 = [Math.cos(th) * R, y, Math.sin(th) * R];
     if (t < o.release) {
+      const slot = this.slot(o, t);
       const u = this.s.reduceMotion ? 1 : easeOutCubic((t - o.land) / 0.35);
       const from: V3 = [cam.pos[0] * 0.5, cam.pos[1] * 0.5 + 1, cam.pos[2] * 0.5];
       return [from[0] + (slot[0] - from[0]) * u, from[1] + (slot[1] - from[1]) * u, from[2] + (slot[2] - from[2]) * u];
     }
-    // released: an orbit slower than the camera, so the word falls behind and swings round the back of the hole
+    // released: the line keeps its shape and tips over the top of the hole to the far side (a turn about the
+    // camera's right-hand axis at release), drawing in as it goes; behind the hole the lens wraps it round
     const dt = t - o.release;
-    if (dt > 8) return null;
-    const thr = this.az(o.release) + (th - front) + (o.spd - 0.1) * dt * 0.6 + dt * 0.05;
-    const grow = easeOutCubic(Math.min(1, dt / 0.8));
-    let r = R + (o.r - R) * grow;
+    if (dt > LET_GO) return null;
+    const s0 = this.slot(o, o.release), f0 = this.az(o.release);
+    const fd: V3 = [Math.cos(f0), 0, Math.sin(f0)], rv: V3 = [Math.sin(f0), 0, -Math.cos(f0)];
+    const side = s0[0] * rv[0] + s0[2] * rv[2], fwd = s0[0] * fd[0] + s0[2] * fd[2];
+    if (this.s.reduceMotion) return s0;
+    const u = Math.min(1, dt / 2.4), ph = Math.PI * 0.97 * (1 - (1 - u) * (1 - u)) + 0.02 * dt;
+    let m = 1 - 0.32 * Math.sin(Math.min(Math.PI / 2, ph));       // pulled in a little over the top
     const sd = since(this.a.drops, t);
-    if (!this.s.reduceMotion && sd < 2.5) r *= 1 + 1.6 * Math.exp(-sd / 0.5);
-    const yy = y * (1 - grow) + Math.sin(thr * 1.3 + o.incl) * o.incl * r * grow;
-    return [Math.cos(thr) * r, yy, Math.sin(thr) * r];
+    if (sd < 2.5) m *= 1 + 0.6 * Math.exp(-sd / 0.5);              // a drop flings it outward
+    const f = fwd * Math.cos(ph) * m, y = fwd * Math.sin(ph) * m + s0[1];   // rows keep their order
+    return [fd[0] * f + rv[0] * side, y, fd[2] * f + rv[2] * side];
   }
 
   protected drawGL(t: number, target: Target, mask: boolean): void {
     const { W, H } = this, P = PALS[this.str('palette')] ?? PALS.Interstellar;
-    const cam = this.camera(t), dist = Math.hypot(...cam.pos);
+    const cam = this.camera(t), dist = Math.hypot(...cam.pos), capNear = cam.F / Math.max(1, dist - R);
     const back = this.layer('back'), front = this.layer('front');
     for (const L of [back, front]) { L.g.setTransform(1, 0, 0, 1, 0, 0); if (mask) { L.g.fillStyle = '#000'; L.g.fillRect(0, 0, W, H); } else L.g.clearRect(0, 0, W, H); }
     const li = lineAt(this.ly, t + this.s.anticipationMs / 1000 + 0.05);
@@ -172,8 +186,9 @@ export class GravityWell extends GLEffect {
       const behind = p.z > dist;
       const g = (behind && !mask ? back : front).g;
       const age = t - o.land, cur = t < o.release;
-      const fade = cur ? 1 : clamp01(1 - (t - o.release) / 8) * 0.4;
-      const cap = 0.62 * p.s * (cur ? 1 : 0.7);
+      const fade = cur ? 1 : this.s.reduceMotion ? clamp01(1 - (t - o.release) / 0.6) : clamp01(1 - (t - o.release) / LET_GO) * 0.55;
+      // released words never loom larger than the current line does
+      const cap = cur ? 0.62 * p.s : Math.min(0.62 * p.s * 0.75, 0.62 * capNear * 0.8);
       if (cap < 2) continue;
       const k = punch(age, this.s.reduceMotion, 1.2);
       g.save(); g.translate(p.x, p.y); g.scale(k, k); g.globalAlpha = fade;

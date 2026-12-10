@@ -76,10 +76,10 @@ And six 3D effects, built on `effects/kit3d.ts` (look-at and explicit-basis came
 | --- | --- |
 | FLIGHT | a camera flight through 3D space: a comet leads along a swooping route whose speed surges with loudness; each lyric line hangs on a gate the camera flies through as the next line begins; shots snap between chase, side, low, high and a swooping dive into choruses, banking into curves and pushing on the beat; the end pulls back over the last gates and their lyrics | Live-capable: NEON, SIGNAL, SWARM, MANDALA, FIREWORKS, KARAOKE.
 | WORMHOLE | a first-person ride down a twisting tunnel whose walls carry the lyrics (per-pixel ray–cylinder mapping of a wall atlas redrawn each frame); burst through each line, narrow on build-ups, warp and whip-roll on drops |
-| GRAVITY WELL | words orbit a black hole; the current line faces you, sung lines swing round the back and are bent by point-lens gravitational lensing; a Doppler-bright accretion disk arches over the hole; drops fling everything outward |
+| GRAVITY WELL | lyrics around a black hole; the current line faces you, sung lines tip up over the hole and are bent round it by point-lens gravitational lensing; a Doppler-bright accretion disk arches over the hole; drops fling everything outward |
 | NEON CITY | a flight through a rainy procedural night city: weave down the avenue, rise above the rooftops in the bridge, climb before a drop and dive back to the street; each lyric is a hologram you fly through |
 | BULLET TIME | solid extruded 3D letters frozen mid-explosion assemble in slow motion while the camera sweeps round them; each new line blasts the last apart and the camera whips 180° |
-| FREEFALL | a dive straight down past lyric banners, islands and clouds; each chorus punches through a cloud deck into a new sky (dawn, storm, night, aurora); the camera spins and tumbles with the energy |
+| FREEFALL | a dive straight down past lyric banners and clouds, each banner whole in view while its line is sung; each chorus punches through a cloud deck into a new sky (dawn, storm, night, aurora); the camera spins and tumbles with the energy |
 
 ## Scripts
 

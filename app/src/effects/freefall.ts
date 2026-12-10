@@ -1,6 +1,6 @@
-// FREEFALL — a dive straight down through the sky. Lyric lines are floating banners lying in the sky below, readable
-// as you approach; you fall past each one (through it, in choruses) as the next line begins. Floating islands and
-// clouds rush up out of the depths and past the lens, speed streaks fan outward, and every chorus punches through a
+// FREEFALL — a dive straight down through the sky. Lyric lines are floating banners lying in the sky below, placed so
+// each sits whole in the middle of the view while its last words are read; you fall past it as the next line begins.
+// Clouds rush up out of the depths and past the lens, speed streaks fan outward, and every chorus punches through a
 // cloud deck into a new sky — dawn, storm, night, aurora. The camera spins and tumbles in energetic parts and steadies
 // in calm ones; the outro slows to a float. Built for vertical video as much as for widescreen.
 // Reduce motion: no spin or tumble, gentle speed, softer cloud punches.
@@ -20,12 +20,13 @@ const SKIES = [
   { deep: '#02040F', haze: '#1E2A5E', cloud: '150,165,220' },   // night
   { deep: '#03140F', haze: '#1F6B5A', cloud: '200,255,235' },   // aurora
 ];
-interface Banner { li: number; t: number; c: V3; right: V3; down: V3; toks: Tok[]; f: Fit; through: boolean }
+interface Banner { li: number; t: number; out: number; c: V3; right: V3; down: V3; toks: Tok[]; f: Fit }
+const PITCH = 1.42;  // row pitch in caps: room for hero words, outlines and the landing punch
 
 export class Freefall extends Canvas2DEffect {
   static meta: EffectMeta = {
     id: 'freefall', name: 'Freefall', kind: '2d',
-    description: 'A dive straight down through the sky past lyric banners, islands and clouds; each chorus punches through a cloud deck into a new sky.',
+    description: 'A dive straight down through the sky past lyric banners and clouds; each chorus punches through a cloud deck into a new sky.',
     affinity: aff(0.8, 0.6, 0.45, 0.5, 0.75, 0.55, 0.75, 0.7),
     supportsTransparent: false, ownsTitle: false,
     params: [range('speed', 'Fall speed', 'Motion', 1, 0.4, 2, 0.01, false), range('spin', 'Spin', 'Motion', 1, 0, 2, 0.01, false)],
@@ -49,18 +50,29 @@ export class Freefall extends Canvas2DEffect {
     for (let k = 1; k < n; k++) { const t = k / HZ, lab = a.sections.find((s) => t >= s.start && t < s.end)?.label ?? 'verse'; const rate = reduce ? 0 : (lab === 'chorus' || lab === 'drop' ? 0.45 : lab === 'outro' ? 0.03 : 0.08) * this.num('spin'); this.psi[k] = this.psi[k - 1] + rate / HZ; }
     // cloud decks at the start of each chorus
     this.decks = a.sections.filter((s, i) => (s.label === 'chorus' || s.label === 'drop') && a.sections[i - 1]?.label !== s.label).map((s) => s.start);
-    // a banner per line, lying where the camera will be as the next line begins
+    // a banner per line. It lies below on the camera's line of sight, far enough down that the whole banner is in
+    // frame just after its last word lands; the camera falls past it after that (usually as the next line begins).
+    const antic = this.s.anticipationMs / 1000, portrait = this.H > this.W;
+    const [bw, bh] = portrait ? [8.4, 7.2] : [13.4, 5.6];
     this.banners = ly.lines.map((line, li) => {
-      const tp = Math.min(ly.lines[li + 1]?.start ?? line.end + 1.2, line.end + 1.2);
-      const lab = a.sections[line.section]?.label ?? 'verse';
-      const through = lab === 'chorus' || lab === 'drop';
-      const ang = hash01(this.seed, li, 1) * Math.PI * 2, off = through ? 0 : 3.2;
-      const c = this.camPos(tp);
-      // oriented to read the right way up as you approach it (the spin at the middle of the line)
-      const mid = (line.start + tp) / 2, ps = this.psiAt(mid);
-      const right: V3 = [Math.cos(ps), 0, Math.sin(ps)], down: V3 = [-Math.sin(ps), 0, Math.cos(ps)];
+      const next = ly.lines[li + 1];
       const toks = tokens(ly, line, this.s, 'montserrat');
-      return { li, t: tp, c: [c[0] + Math.cos(ang) * off, c[1] - 0.6, c[2] + Math.sin(ang) * off], right, down, toks, f: this.H > this.W ? fit(toks, 7.6, 6.2, 4) : fit(toks, 12.5, 4.8, 3), through };
+      const ps = this.psiAt((line.start + line.end) / 2);   // oriented to read the right way up mid-line
+      const right: V3 = [Math.cos(ps), 0, Math.sin(ps)], down: V3 = [-Math.sin(ps), 0, Math.cos(ps)];
+      const lastLand = toks.reduce((m, p) => Math.max(m, p.w.start - antic), line.start - antic);
+      const tl = Math.min(lastLand + 0.6, line.end + 0.6), camL = this.camera(tl);
+      const place = (tp: number): V3 => {
+        const yb = -this.sAt(tp) - 0.6, k = (camL.pos[1] - yb) / Math.max(0.2, -camL.f[1]);
+        return [camL.pos[0] + camL.f[0] * k, yb, camL.pos[2] + camL.f[2] * k];
+      };
+      const inFrame = (c: V3) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([sx, sy]) => {
+        const q = project(camL, add(add(c, mul(right, (sx * bw) / 2)), mul(down, (sy * bh) / 2)));
+        return !!q && q.x > this.W * 0.03 && q.x < this.W * 0.97 && q.y > this.H * 0.03 && q.y < this.H * 0.97;
+      });
+      let tp = Math.max(Math.min(next?.start ?? line.end + 1.2, line.end + 1.2), tl + 0.2);
+      for (let i = 0; i < 120 && !inFrame(place(tp)); i++) tp += 1 / HZ;
+      const out = next ? tokens(ly, next, this.s, 'montserrat').reduce((m, p) => Math.min(m, p.w.start - antic), next.start - antic) : Infinity;
+      return { li, t: tp, out, c: place(tp), right, down, toks, f: portrait ? fit(toks, 7.6, 6.2, 4, PITCH) : fit(toks, 12.5, 4.8, 3, PITCH) };
     });
     // a soft cloud puff
     const { c, g } = helperCanvas(128, 128);
@@ -122,7 +134,21 @@ export class Freefall extends Canvas2DEffect {
     }
     if (k === 3) {
       g.save(); g.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 3; i++) { const r = Math.hypot(W, H) * (0.18 + 0.12 * i + 0.03 * Math.sin(t * 0.5 + i)); g.strokeStyle = `rgba(${i % 2 ? '160,90,255' : '60,255,170'},0.12)`; g.lineWidth = Math.hypot(W, H) * 0.05; g.beginPath(); g.arc(vp.x, vp.y, r, ps + i, ps + i + 2.2); g.stroke(); }
+      // soft curtains: each band is stacked thin arcs, brightest in the middle, tapering to nothing at both ends
+      const D = Math.hypot(W, H), LAY = 7;
+      for (let i = 0; i < 3; i++) {
+        const r = D * (0.18 + 0.12 * i + 0.03 * Math.sin(t * 0.5 + i)), lw = D * 0.07, a0 = ps + i, span = 2.2;
+        const rgb = i % 2 ? '160,90,255' : '60,255,170';
+        const cg = g.createConicGradient(a0, vp.x, vp.y), fr = span / (Math.PI * 2);
+        cg.addColorStop(0, `rgba(${rgb},0)`); cg.addColorStop(fr * 0.5, `rgba(${rgb},1)`); cg.addColorStop(fr, `rgba(${rgb},0)`); cg.addColorStop(1, `rgba(${rgb},0)`);
+        g.strokeStyle = cg; g.lineWidth = lw / LAY + 1;
+        for (let j = 0; j < LAY; j++) {
+          const v = (j + 0.5) / LAY - 0.5;
+          g.globalAlpha = 0.07 * (1 - 2 * Math.abs(v));
+          g.beginPath(); g.arc(vp.x, vp.y, r + v * lw, a0, a0 + span); g.stroke();
+        }
+      }
+      g.globalAlpha = 1;
       g.restore();
     }
     if (k === 1 && !this.s.reduceMotion) {
@@ -132,44 +158,27 @@ export class Freefall extends Canvas2DEffect {
     void cam;
   }
 
-  /** clouds and floating islands, far to near */
+  /** clouds, far to near */
   private scenery(g: Ctx2D, t: number, cam: Cam, sky: { cloud: string }): void {
-    const cy = cam.pos[1], items: { kind: number; p: V3; r: number; seed: number }[] = [];
+    const cy = cam.pos[1], items: { p: V3; r: number }[] = [];
     const c0 = Math.floor((-cy) / 12) - 1, c1 = c0 + 14;
     for (let c = c0; c <= c1; c++) for (let i = 0; i < 3; i++) {
       const seed = c * 17 + i;
       const ang = hash01(seed, 1) * Math.PI * 2, rad = 6 + 26 * hash01(seed, 2);
-      items.push({ kind: hash01(seed, 3) < 0.12 ? 1 : 0, p: [Math.cos(ang) * rad, -c * 12 - hash01(seed, 4) * 12, Math.sin(ang) * rad], r: 2 + 4 * hash01(seed, 5), seed });
+      items.push({ p: [Math.cos(ang) * rad, -c * 12 - hash01(seed, 4) * 12, Math.sin(ang) * rad], r: 2 + 4 * hash01(seed, 5) });
     }
     // a dense layer at each cloud deck
-    for (const d of this.decks) { const yd = -this.sAt(d); if (yd < cy + 4 && yd > cy - 170) for (let i = 0; i < 18; i++) { const ang = hash01(i, d * 10, 6) * 6.283, rad = 2 + 22 * hash01(i, d * 10, 7); items.push({ kind: 0, p: [Math.cos(ang) * rad, yd + (hash01(i, d * 10, 8) - 0.5) * 3, Math.sin(ang) * rad], r: 6 + 6 * hash01(i, d * 10, 9), seed: i }); } }
+    for (const d of this.decks) { const yd = -this.sAt(d); if (yd < cy + 4 && yd > cy - 170) for (let i = 0; i < 18; i++) { const ang = hash01(i, d * 10, 6) * 6.283, rad = 2 + 22 * hash01(i, d * 10, 7); items.push({ p: [Math.cos(ang) * rad, yd + (hash01(i, d * 10, 8) - 0.5) * 3, Math.sin(ang) * rad], r: 6 + 6 * hash01(i, d * 10, 9) }); } }
     const proj = items.map((it) => ({ it, q: project(cam, it.p) })).filter((x) => x.q && x.q.z < 180).sort((a, b) => b.q!.z - a.q!.z);
     for (const { it, q } of proj) {
       const fade = clamp01(1.4 - q!.z / 150);
-      if (it.kind === 0) {
-        const sz = it.r * 4.2 * q!.s;
-        if (sz < 2 || !this.puff) continue;
-        g.globalAlpha = fade * clamp01(q!.z / 4) * 0.45;
-        g.drawImage(this.puff as HTMLCanvasElement, q!.x - sz / 2, q!.y - sz / 2, sz, sz);
-        g.globalAlpha = 1;
-      } else if (q!.z > 7) this.island(g, cam, it.p, it.r, it.seed, fade * clamp01((q!.z - 7) / 10)); // fade out before they fill the lens
+      const sz = it.r * 4.2 * q!.s;
+      if (sz < 2 || !this.puff) continue;
+      g.globalAlpha = fade * clamp01(q!.z / 4) * 0.45;
+      g.drawImage(this.puff as HTMLCanvasElement, q!.x - sz / 2, q!.y - sz / 2, sz, sz);
+      g.globalAlpha = 1;
     }
     void sky; void t;
-  }
-
-  /** a floating island: a grassy top with a rocky underside hanging below it */
-  private island(g: Ctx2D, cam: Cam, c: V3, r: number, seed: number, fade: number): void {
-    const n = 9, top: { x: number; y: number }[] = [], bot: { x: number; y: number }[] = [];
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2, rr = r * (0.75 + 0.35 * hash01(seed, i, 11));
-      const pt = project(cam, [c[0] + Math.cos(a) * rr, c[1], c[2] + Math.sin(a) * rr]), pb = project(cam, [c[0] + Math.cos(a) * rr * 0.4, c[1] - r * 1.2, c[2] + Math.sin(a) * rr * 0.4]);
-      if (!pt || !pb) return;
-      top.push(pt); bot.push(pb);
-    }
-    g.globalAlpha = fade;
-    g.fillStyle = '#4A3A30'; g.beginPath(); bot.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); top.forEach((p) => g.lineTo(p.x, p.y)); g.closePath(); g.fill();
-    g.fillStyle = '#3E8F4E'; g.beginPath(); top.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.closePath(); g.fill();
-    g.globalAlpha = 1;
   }
 
   /** speed streaks: motes falling past, drawn with their motion so they fan out from the vanishing point */
@@ -191,23 +200,25 @@ export class Freefall extends Canvas2DEffect {
     const cy = cam.pos[1];
     const list = this.banners.filter((b) => cy - b.c[1] > 0.4 && cy - b.c[1] < 140 && b.toks.some((p) => t >= p.w.start - antic)).sort((p, q) => p.c[1] - q.c[1]);
     for (const b of list) {
-      const [w, h] = this.H > this.W ? [8.4, 7.2] : [13.4, 5.6]; // narrower, taller in portrait
+      const [w, h] = this.H > this.W ? [8.4, 7.2] : [13.4, 5.6]; // narrower, taller in portrait (as in prepare)
       const o = add(add(b.c, mul(b.right, -w / 2)), mul(b.down, -h / 2));
       const O = project(cam, o), R = project(cam, add(o, b.right)), D = project(cam, add(o, b.down));
       if (!O || !R || !D) continue;
-      const dy = cy - b.c[1], al = clamp01((dy - 0.4) / 2) * clamp01(1.3 - dy / 140);
+      // fades in from the depths, out as you reach it, and out once the next line has begun
+      const dy = cy - b.c[1], al = clamp01((dy - 0.4) / 2) * clamp01(1.3 - dy / 140) * (1 - clamp01((t - b.out - 0.1) / 0.35));
+      if (al <= 0.003) continue;
       g.save(); g.globalAlpha = al;
       g.setTransform(R.x - O.x, R.y - O.y, D.x - O.x, D.y - O.y, O.x, O.y);
       if (!mask) {
         g.fillStyle = 'rgba(255,255,255,0.16)'; g.fillRect(0, 0, w, h);
         g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 0.05; g.strokeRect(0, 0, w, h);
       }
-      const f = b.f, y0 = h / 2 - (f.rows * f.cap * 1.18 - f.cap * 0.18) / 2;
+      const f = b.f, y0 = h / 2 - (f.rows * f.cap * PITCH - f.cap * (PITCH - 1)) / 2;
       for (const tk of b.toks) {
         const a0 = t - (tk.w.start - antic);
         if (a0 < 0) continue;
         const cap = f.cap * tk.scale, wd = tk.u * cap;
-        const x = w / 2 - f.rowW[tk.row] / 2 + tk.x, base = y0 + tk.row * f.cap * 1.18 + f.cap;
+        const x = w / 2 - f.rowW[tk.row] / 2 + tk.x, base = y0 + tk.row * f.cap * PITCH + f.cap;
         const k = punch(a0, this.s.reduceMotion, 0.9);
         g.save(); g.translate(x + wd / 2, base - cap / 2); g.scale(k, k); g.translate(-(x + wd / 2), -(base - cap / 2));
         g.font = font('montserrat', sizeForCap('montserrat', cap)); g.textBaseline = 'alphabetic';
