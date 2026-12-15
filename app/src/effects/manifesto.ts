@@ -155,7 +155,7 @@ export class Manifesto extends Canvas2DEffect {
       prevPage = ml.page;
       const next = this.lines[i + 1];
       if (!next) key(Math.max(ml.lastLand + 0.8, ml.end + 0.4), 3.2, this.seal(pg, ml).view, inOut);
-      else if (next.start - ml.end >= 4.5) key(Math.max(ml.lastLand + 0.8, ml.end + 0.6), 2.8, this.rise(pg, pg.top, ml.bottom), inOut);
+      else if (next.start - ml.end >= 4.5) key(Math.max(ml.lastLand + 0.8, ml.end + 0.6), 2.8, this.rise(pg, Math.max(pg.top, ml.bottom - 30), ml.bottom), inOut);
     });
     this.cam = cam.done();
   }

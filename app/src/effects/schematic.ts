@@ -20,7 +20,7 @@ const PALS: Record<string, Pal> = {
 type Box = [number, number, number, number];
 const CHORUS = new Set(['chorus', 'drop', 'hook']);
 
-interface XW { w: KW; key: string; ox: number; oy: number; cap: number; vert: boolean; box: Box }
+interface XW { w: KW; key: string; ox: number; oy: number; cap: number; vert: boolean; box: Box; row: number }
 interface XRule { x0: number; x1: number; y: number; t: number }
 interface XBlock { li: number; col: number; x: number; y: number; h: number; words: XW[]; rules: XRule[]; rule: XRule; start: number; end: number; lastLand: number; meter: { x: number; base: number; h: number }; posterBB: Box; colStart: boolean }
 interface Panel { bb: Box; t: number }
@@ -132,7 +132,7 @@ export class Schematic extends Canvas2DEffect {
       const base = y + r.cap;
       for (const it of r.items) {
         const w = ws[it.i], oy = base + it.yOff, len = uw(w.text, keyOf(w)) * it.cap;
-        out[it.i] = { w, key: keyOf(w), ox: it.dx, oy, cap: it.cap, vert: false, box: [it.dx, oy - it.cap, it.dx + len, oy] };
+        out[it.i] = { w, key: keyOf(w), ox: it.dx, oy, cap: it.cap, vert: false, box: [it.dx, oy - it.cap, it.dx + len, oy], row: ri };
       }
       if (ri === 0 || r.cap > meterH) { meterBase = base; meterH = r.cap; }
       if (ri < rows.length - 1) rules.push({ x0: -20, x1: r.w + 40, y: base + r.cap * 0.2, t: ws[r.items[0].i].land });
@@ -142,7 +142,7 @@ export class Schematic extends Canvas2DEffect {
     if (vi >= 0) {
       const w = ws[vi], len = uw(w.text, 'barlowSemi') * capV;
       hgt = Math.max(hgt, len + 20);
-      out[vi] = { w, key: 'barlowSemi', ox: C, oy: hgt - 10, cap: capV, vert: true, box: [C - capV, hgt - 10 - len, C, hgt - 10] };
+      out[vi] = { w, key: 'barlowSemi', ox: C, oy: hgt - 10, cap: capV, vert: true, box: [C - capV, hgt - 10 - len, C, hgt - 10], row: -1 };
     }
     return { words: out, rules, h: hgt, meterBase, meterH };
   }
@@ -156,7 +156,10 @@ export class Schematic extends Canvas2DEffect {
       let box: Box | null = [b.x - 150, b.y, b.x - 40, b.y + 10];
       b.words.forEach((xw, i) => {
         box = union(box, xw.box);
-        const to = frame2(0, 0, 0, minBox(box, C * 0.62, C * 0.3), W, H, FX, FY);
+        // frame what has landed plus the rest of this row, so words landing further along it aren't cut off
+        let view: Box = box;
+        for (const o of b.words) if (o.row === xw.row && o.row >= 0) view = union(view, o.box);
+        const to = frame2(0, 0, 0, minBox(view, C * 0.62, C * 0.3), W, H, FX, FY);
         if (bi === 0 && i === 0) cam.key(-1, 0, to, inOut);
         else if (i === 0) { const d = (b.colStart ? 1.0 : 0.6) * (reduce ? 1.5 : 1); key(xw.w.land - d * 0.75, d, to, inOut); }
         else key(xw.w.land - 0.25, reduce ? 0.8 : 0.45, to, outCubic);
