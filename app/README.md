@@ -2,7 +2,7 @@
 
 Kinetic typography for music and speech, in the browser. Drop in a song and its lyrics (LRC, SRT, VTT or plain text —
 or let Whisper transcribe and align them), and the engine analyses the audio, directs the words and renders a lyric
-video with one of forty-two effects, or a whole Auto-Directed plan, exported frame-exactly to MP4/WebM/GIF with
+video with one of forty-seven effects, or a whole Auto-Directed plan, exported frame-exactly to MP4/WebM/GIF with
 sidecars. Live mode runs the same effects from a microphone for concerts, karaoke and streams.
 
 Vite + TypeScript, no framework, no 3D library; all DSP is hand-written and deterministic. The full brief is
@@ -24,7 +24,7 @@ npx vite build       # runs the effect lint and the type check first via `npm ru
 | Lyrics | `src/lyrics/` | LRC (enhanced/word), SRT, VTT, plain; voices and backing vocals, syllables (hyphenation + DP timing on vocal onsets), translation by overlap or index, tap sync |
 | Auto-sync | `src/align/` | Whisper (transformers.js) transcription + Needleman–Wunsch alignment to the lyric text |
 | Director | `src/director/` | roles, stress, concepts and elements (700+ word lexicon); Auto-Director beam search with transitions and a storyboard |
-| Effects | `src/effects/` | 42 effects (below) + SDK effects in `src/effects/user/` |
+| Effects | `src/effects/` | 47 effects (below) + SDK effects in `src/effects/user/` |
 | Compositor | `src/compose/`, `src/render/` | one shared WebGL2 context; layers with blend modes and word masks, 12 materials, modulation matrix, automation lanes, post (bloom, grain, chroma, vignette, distortion, halation, LUTs, letterbox, motion blur) |
 | Safety | `src/render/flashguard.ts` | WCAG 2.3.1 general + red flash guard: pre-pass, attenuation, verification; runs on every export and online in live mode |
 | Projects | `src/project/` | IndexedDB projects, zip project files, Looks (presets), undo/redo history |
@@ -74,12 +74,24 @@ And six 3D effects, built on `effects/kit3d.ts` (look-at and explicit-basis came
 
 | Effect | What it is |
 | --- | --- |
-| FLIGHT | a camera flight through 3D space: a comet leads along a swooping route whose speed surges with loudness; each lyric line hangs on a gate the camera flies through as the next line begins; shots snap between chase, side, low, high and a swooping dive into choruses, banking into curves and pushing on the beat; the end pulls back over the last gates and their lyrics | Live-capable: NEON, SIGNAL, SWARM, MANDALA, FIREWORKS, KARAOKE.
+| FLIGHT | a camera flight through 3D space: a comet leads along a swooping route whose speed surges with loudness; each lyric line hangs on a gate the camera flies through as the next line begins; shots snap between chase, side, low, high and a swooping dive into choruses, banking into curves and pushing on the beat; the end pulls back over the last gates and their lyrics |
 | WORMHOLE | a first-person ride down a twisting tunnel whose walls carry the lyrics (per-pixel ray–cylinder mapping of a wall atlas redrawn each frame); burst through each line, narrow on build-ups, warp and whip-roll on drops |
 | GRAVITY WELL | lyrics around a black hole; the current line faces you, sung lines tip up over the hole and are bent round it by point-lens gravitational lensing; a Doppler-bright accretion disk arches over the hole; drops fling everything outward |
 | NEON CITY | a flight through a rainy procedural night city: weave down the avenue, rise above the rooftops in the bridge, climb before a drop and dive back to the street; each lyric is a hologram you fly through |
 | BULLET TIME | solid extruded 3D letters frozen mid-explosion assemble in slow motion while the camera sweeps round them; each new line blasts the last apart and the camera whips 180° |
 | FREEFALL | a dive straight down past lyric banners and clouds, each banner whole in view while its line is sung; each chorus punches through a cloud deck into a new sky (dawn, storm, night, aurora); the camera spins and tumbles with the energy |
+
+And five kinetic-typography effects, built on `effects/kinetic.ts` (justified rows set to a measure with small words stacked two-up or turned on end, a keyframed camera, smear and slam entrances, letters that rise out of their baseline, and words drawn letter by letter onto planes in 3D):
+
+| Effect | What it is |
+| --- | --- |
+| SPIRAL | a word map: each line is a justified block of mixed type that lands beside, above or below the last, turned a quarter each time, so the camera keeps rotating as it follows the song; one red word per line, pages flip between dark and white at section changes, and long breaks zoom out to the whole map |
+| SCHEMATIC | a Swiss technical poster on deep navy: lines run down columns, letters rise out of their baselines, hairline rules draw themselves and link the lines, orange level bars pulse with the music, choruses get a blueprint panel; straight pans, and the ending pulls back to the whole poster |
+| MANIFESTO | a monumental justified column written onto a vast floor in 3D; the camera glides over it as rows recede, silhouettes fold up out of the page, each section writes a fresh column with the colours flipped, and the ending closes the last line inside a seal |
+| CUBE | each line slams onto a face of a giant cube that makes a hard quarter turn for every new line; the faces turned away keep their lines, in bold colour blocks lit from above; the camera swings wider in choruses |
+| ANAMORPH | each line's words hang at very different depths and only line up from one viewpoint; the camera flies between viewpoints, so lines shatter into floating type and snap together again inside viewfinder corners |
+
+Live-capable: NEON, SIGNAL, SWARM, MANDALA, FIREWORKS, KARAOKE.
 
 ## Scripts
 

@@ -43,6 +43,11 @@ import './gravitywell.ts';
 import './neoncity.ts';
 import './bullettime.ts';
 import './freefall.ts';
+import './spiral.ts';
+import './schematic.ts';
+import './manifesto.ts';
+import './cube.ts';
+import './anamorph.ts';
 // SDK effects: every file in effects/user/ is discovered at build time and hot-reloads in `npm run dev`.
 const user = import.meta.glob('./user/*.ts', { eager: true });
 void user;
